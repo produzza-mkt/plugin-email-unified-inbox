@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { FolderTree } from "@mailflare/plugin-sdk/host/components/folder-tree";
 import { useLanguage } from "@mailflare/plugin-sdk/host/components/language-provider";
 import { ChevronDown, ChevronRight, Inbox, Tag } from "@mailflare/plugin-sdk/host/components/icons";
 import { useSelectedMailbox } from "@mailflare/plugin-sdk/host/components/mailbox-provider";
@@ -10,6 +11,7 @@ import { useSidebar } from "@mailflare/plugin-sdk/host/components/sidebar-state"
 import { Button } from "@mailflare/plugin-sdk/host/components/ui/button";
 import { useMessageCounts } from "@mailflare/plugin-sdk/host/hooks/use-message-counts";
 import { getMailboxFolders } from "@mailflare/plugin-sdk/host/lib/folders/client";
+import { buildFolderTree } from "@mailflare/plugin-sdk/host/lib/folders/tree";
 import { hasActivePromotions } from "@mailflare/plugin-sdk/host/lib/promotions/ui-utils";
 import { useChoice } from "./use-choice";
 import { VIEWS } from "./views";
@@ -17,6 +19,7 @@ import { VIEWS } from "./views";
 /** Set while "all inboxes" is the choice, so it survives a reload. */
 const ALL_KEY = "mailflare:unified:all";
 const CLOSED_KEY = "mailflare:unified:closed";
+const LABELS_OPEN_KEY = "mailflare:unified:labels-open";
 
 type Folder = { id: string; name: string; color?: string | null };
 
@@ -37,9 +40,10 @@ function writeStored(key: string, value: unknown) {
 	}
 }
 
-function Row({ href, label, icon: Icon, iconColor, count, active, onSelect }: {
+function Row({ href, label, title = label, icon: Icon, iconColor, count, active, onSelect }: {
 	href: string;
 	label: string;
+	title?: string;
 	icon: typeof Inbox;
 	iconColor?: string | null;
 	count?: number;
@@ -51,7 +55,7 @@ function Row({ href, label, icon: Icon, iconColor, count, active, onSelect }: {
 		<Link
 			href={href}
 			onClick={onSelect}
-			title={label}
+			title={title}
 			aria-current={active ? "page" : undefined}
 			className={`flex items-center gap-3 rounded-r-full pr-3 text-sm ${mobile ? "min-h-11" : "h-8"} ${minimal ? "justify-center pl-3" : "pl-6"} ${active ? "bg-accent-selected font-semibold text-accent-strong" : "text-fg hover:bg-surface-strong"}`}
 		>
@@ -117,6 +121,7 @@ export function UnifiedNav() {
 		"/drafts": counts.folders.drafts.total,
 		"/scheduled": counts.folders.scheduled.total,
 	};
+	const activeLabel = pathname.match(/^\/labels\/([^/]+)/)?.[1];
 	const isAt = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
 	function toggle(id: string) {
@@ -144,7 +149,7 @@ export function UnifiedNav() {
 				const address = `${mailbox.localPart}@${mailbox.hostname}`;
 				const open = !closed.includes(mailbox.id);
 				const current = selectedMailbox?.id === mailbox.id;
-				const unread = counts.mailboxes.find((item) => item.mailboxId === mailbox.id)?.unread;
+				const unread = counts.mailboxes.find((item) => item.mailboxId === mailbox.id)?.inboxUnread;
 				const Chevron = open ? ChevronDown : ChevronRight;
 				return (
 					<div key={mailbox.id} className="flex flex-col gap-0.5">
@@ -172,18 +177,27 @@ export function UnifiedNav() {
 									active={current && isAt("/inbox")}
 									onSelect={() => setSelectedMailbox(mailbox)}
 								/>
-								{!minimal && folders[mailbox.id]?.map((folder) => (
-									<Row
-										key={folder.id}
-										href={`/labels/${folder.id}`}
-										label={folder.name}
-										icon={Tag}
-										iconColor={folder.color}
-										count={counts.customFolders[folder.id]?.unread}
-										active={isAt(`/labels/${folder.id}`)}
-										onSelect={() => setSelectedMailbox(mailbox)}
+								{!minimal && !!folders[mailbox.id]?.length && (
+									<FolderTree
+										nodes={buildFolderTree(folders[mailbox.id])}
+										storageKey={LABELS_OPEN_KEY}
+										counts={counts.customFolders}
+										activeId={activeLabel}
+										parentClassName="gap-3 pl-6 text-sm"
+										renderFolder={(folder, label, count) => (
+											<Row
+												href={`/labels/${folder.id}`}
+												label={label}
+												title={folder.name}
+												icon={Tag}
+												iconColor={folder.color}
+												count={count}
+												active={isAt(`/labels/${folder.id}`)}
+												onSelect={() => setSelectedMailbox(mailbox)}
+											/>
+										)}
 									/>
-								))}
+								)}
 							</>
 						)}
 					</div>
