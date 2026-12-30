@@ -13,6 +13,7 @@ import { useMessageCounts } from "@mailflare/plugin-sdk/host/hooks/use-message-c
 import { getMailboxFolders } from "@mailflare/plugin-sdk/host/lib/folders/client";
 import { buildFolderTree } from "@mailflare/plugin-sdk/host/lib/folders/tree";
 import { hasActivePromotions } from "@mailflare/plugin-sdk/host/lib/promotions/ui-utils";
+import { countText, viewCount } from "./nav-counts";
 import { useChoice } from "./use-choice";
 import { VIEWS } from "./views";
 
@@ -51,17 +52,26 @@ function Row({ href, label, title = label, icon: Icon, iconColor, count, active,
 	onSelect: () => void;
 }) {
 	const { minimal, mobile } = useSidebar();
+	const number = countText(count);
 	return (
 		<Link
 			href={href}
 			onClick={onSelect}
 			title={title}
+			aria-label={minimal ? (number ? `${label}, ${number}` : label) : undefined}
 			aria-current={active ? "page" : undefined}
 			className={`flex items-center gap-3 rounded-r-full pr-3 text-sm ${mobile ? "min-h-11" : "h-8"} ${minimal ? "justify-center pl-3" : "pl-6"} ${active ? "bg-accent-selected font-semibold text-accent-strong" : "text-fg hover:bg-surface-strong"}`}
 		>
-			<Icon className="h-4 w-4 shrink-0" style={iconColor ? { color: iconColor } : undefined} />
+			<span className="relative shrink-0">
+				<Icon className="h-4 w-4" style={iconColor ? { color: iconColor } : undefined} />
+				{minimal && number && (
+					<span className="absolute -top-2 left-2.5 min-w-4 rounded-full bg-blue-600 px-1 text-center text-[10px] font-semibold leading-4 text-white">
+						{number}
+					</span>
+				)}
+			</span>
 			{!minimal && <span className="min-w-0 flex-1 truncate">{label}</span>}
-			{!minimal && !!count && <span className="text-xs text-fg-muted">{count > 99 ? "99+" : count}</span>}
+			{!minimal && number && <span className="text-xs text-fg-muted">{number}</span>}
 		</Link>
 	);
 }
@@ -115,12 +125,6 @@ export function UnifiedNav() {
 		if (view.href === "/promotions" || view.href === "/subscriptions") return promotionsOn;
 		return true;
 	});
-	const viewCount: Record<string, number> = {
-		"/inbox": counts.folders.inbox.unread,
-		"/promotions": counts.folders.promotions.unread,
-		"/drafts": counts.folders.drafts.total,
-		"/scheduled": counts.folders.scheduled.total,
-	};
 	const activeLabel = pathname.match(/^\/labels\/([^/]+)/)?.[1];
 	const isAt = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
@@ -138,7 +142,7 @@ export function UnifiedNav() {
 					href={view.href}
 					label={t(view.labelKey)}
 					icon={view.icon}
-					count={viewCount[view.href]}
+					count={viewCount(view.href, counts.folders, minimal)}
 					active={!selectedMailbox && isAt(view.href)}
 					onSelect={() => setSelectedMailbox(null)}
 				/>
