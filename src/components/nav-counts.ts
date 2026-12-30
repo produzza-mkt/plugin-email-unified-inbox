@@ -2,7 +2,7 @@ import type { MessageCounts } from "@mailflare/plugin-sdk/host/hooks/types";
 
 type FolderCounts = MessageCounts["folders"];
 
-/** Number beside a combined view. The icon rail shows only unread mail, on every view that can hold it. */
+/** Number beside a combined view. The icon rail shows only unread mail, on every view that can hold it except Spam and Trash. */
 export function viewCount(href: string, folders: FolderCounts, minimal: boolean): number {
 	switch (href) {
 		case "/inbox":
@@ -17,8 +17,6 @@ export function viewCount(href: string, folders: FolderCounts, minimal: boolean)
 			return minimal ? folders.snoozed.unread : 0;
 		case "/archived":
 			return minimal ? folders.archived.unread : 0;
-		case "/spam":
-			return minimal ? folders.spam.unread : 0;
 		default:
 			return 0;
 	}
