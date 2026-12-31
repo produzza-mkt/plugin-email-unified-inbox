@@ -18,8 +18,8 @@ const folders = {
 
 test("the icon rail counts only unread mail", () => {
 	const shown = (href) => viewCount(href, folders, true);
-	assert.deepEqual(["/inbox", "/promotions", "/snoozed"].map(shown), [1, 2, 4]);
-	assert.deepEqual(["/drafts", "/scheduled", "/starred", "/sent", "/archived", "/spam", "/trash", "/subscriptions"].map(shown), [0, 0, 0, 0, 0, 0, 0, 0]);
+	assert.deepEqual(["/inbox", "/promotions"].map(shown), [1, 2]);
+	assert.deepEqual(["/drafts", "/scheduled", "/starred", "/sent", "/snoozed", "/archived", "/spam", "/trash", "/subscriptions"].map(shown), [0, 0, 0, 0, 0, 0, 0, 0, 0]);
 });
 
 test("the wide menu keeps its numbers", () => {
